@@ -1,0 +1,27 @@
+﻿group,outcome,high_event,high_no_event,zero_event,zero_no_event,high_rate_percent,zero_rate_percent,odds_ratio,ci_low,ci_high,p_value_fisher,note
+ALL,late,2269,48679,20437,84241,4.453560493051739,19.523682149066662,0.19213178451540475,0.18371724997748623,0.20093171776519433,0.0,
+CMA / <=10,late,2269,48679,8385,2054,4.453560493051739,80.32378580323785,0.011418004771329853,0.010709773243366307,0.012173071268232846,0.0,
+TMA / <=10,late,0,0,2953,23085,,11.34111682924956,,,,,Khong du hai nhom phoi nhiem hoac hai ket cuc
+TMA / 10-20,late,0,0,3571,26928,,11.708580609200302,,,,,Khong du hai nhom phoi nhiem hoac hai ket cuc
+TMA / 20-30,late,0,0,5073,29433,,14.701790992870805,,,,,Khong du hai nhom phoi nhiem hoac hai ket cuc
+TMA / >30,late,0,0,455,2741,,14.236545682102628,,,,,Khong du hai nhom phoi nhiem hoac hai ket cuc
+Module AAA,late,0,0,812,2558,,24.094955489614243,,,,,Khong du hai nhom phoi nhiem hoac hai ket cuc
+Module BBB,late,0,0,1370,11682,,10.496475635917866,,,,,Khong du hai nhom phoi nhiem hoac hai ket cuc
+Module CCC,late,0,0,9092,9489,,48.93170442925569,,,,,Khong du hai nhom phoi nhiem hoac hai ket cuc
+Module DDD,late,0,0,3152,19741,,13.768400821211724,,,,,Khong du hai nhom phoi nhiem hoac hai ket cuc
+Module EEE,late,0,0,1150,8445,,11.98540906722251,,,,,Khong du hai nhom phoi nhiem hoac hai ket cuc
+Module FFF,late,1750,35737,3848,26323,4.6682850054685625,12.753969043120877,0.33498107885297607,0.31588022688122264,0.35523693362325554,1.7850256e-316,
+Module GGG,late,519,12942,1013,6003,3.855582794740361,14.43842645381984,0.23764290921772135,0.212858648039171,0.2653129333559874,4.3888674429158874e-154,
+ALL,risk,14970,35978,41299,63379,29.382900211980843,39.453371291006704,0.6385437075182663,0.6241881613127542,0.653229413312876,0.0,
+CMA / <=10,risk,14970,35978,10439,0,29.382900211980843,100.0,1.9928910572109186e-05,1.2463022442810302e-06,0.0003186718778800248,0.0,Haldane-Anscombe +0.5 cho CI/OR
+TMA / <=10,risk,0,0,6942,19096,,26.661033873569398,,,,,Khong du hai nhom phoi nhiem hoac hai ket cuc
+TMA / 10-20,risk,0,0,8745,21754,,28.673071248237648,,,,,Khong du hai nhom phoi nhiem hoac hai ket cuc
+TMA / 20-30,risk,0,0,14096,20410,,40.850866515968235,,,,,Khong du hai nhom phoi nhiem hoac hai ket cuc
+TMA / >30,risk,0,0,1077,2119,,33.69837296620776,,,,,Khong du hai nhom phoi nhiem hoac hai ket cuc
+Module AAA,risk,0,0,1080,2290,,32.047477744807125,,,,,Khong du hai nhom phoi nhiem hoac hai ket cuc
+Module BBB,risk,0,0,3013,10039,,23.08458473797119,,,,,Khong du hai nhom phoi nhiem hoac hai ket cuc
+Module CCC,risk,0,0,14192,4389,,76.37909692696842,,,,,Khong du hai nhom phoi nhiem hoac hai ket cuc
+Module DDD,risk,0,0,8008,14885,,34.980124929017606,,,,,Khong du hai nhom phoi nhiem hoac hai ket cuc
+Module EEE,risk,0,0,2908,6687,,30.30745179781136,,,,,Khong du hai nhom phoi nhiem hoac hai ket cuc
+Module FFF,risk,10439,27048,9718,20453,27.8469869554779,32.20973782771536,0.8122764525425924,0.7858592183146474,0.8395817214820863,7.470199331987014e-35,
+Module GGG,risk,4531,8930,2380,4636,33.660203550999185,33.92246294184721,0.9883461469694266,0.9298605365199615,1.0505103376955085,0.7086603736452637,

@@ -1,0 +1,26 @@
+﻿test,comparison,statistic,p_value,effect_name,effect_size,n,note,p_bonferroni
+Chi-square,code_module,31092.87318566759,0.0,Cramer V,0.26867163465704347,215371,Expected <5: 0,
+Chi-square,age_band,460.3404103410688,2.525119026959385e-98,Cramer V,0.03269120583888614,215371,Expected <5: 0,
+Chi-square,highest_education,3030.4559718890773,0.0,Cramer V,0.08387748099100659,215371,Expected <5: 0,
+Kruskal-Wallis,lateness_days by module,47520.63629973916,0.0,epsilon_squared,0.2872085658486615,165443,(H-k+1)/(n-k),
+Mann-Whitney U,AAA vs BBB,60283119.0,6.115360255099919e-15,rank_biserial,-0.08275689839002953,45476,21 pairwise tests,1.2842256535709828e-13
+Mann-Whitney U,AAA vs CCC,18372080.0,9.63407205540039e-155,rank_biserial,-0.2937868776317347,19875,21 pairwise tests,2.0231551316340818e-153
+Mann-Whitney U,AAA vs DDD,44376243.0,6.909622427809778e-07,rank_biserial,0.05343796913768406,30262,21 pairwise tests,1.4510207098400534e-05
+Mann-Whitney U,AAA vs EEE,14566283.0,3.1537245763803966e-62,rank_biserial,0.19835943289066638,10939,21 pairwise tests,6.622821610398833e-61
+Mann-Whitney U,AAA vs FFF,127680757.0,0.0,rank_biserial,0.5503412727990824,56201,21 pairwise tests,0.0
+Mann-Whitney U,AAA vs GGG,39225040.0,0.0,rank_biserial,0.6750669748530533,18200,21 pairwise tests,0.0
+Mann-Whitney U,BBB vs CCC,292997181.5,1.6173801140335527e-250,rank_biserial,-0.1755141072848979,59147,21 pairwise tests,3.3964982394704607e-249
+Mann-Whitney U,BBB vs DDD,648726688.0,6.786961553069286e-181,rank_biserial,0.1273597691306665,69534,21 pairwise tests,1.42526192614455e-179
+Mann-Whitney U,BBB vs EEE,209259197.5,3.752614838623596e-301,rank_biserial,0.260274770343613,50211,21 pairwise tests,7.880491161109552e-300
+Mann-Whitney U,BBB vs FFF,1786637790.5,0.0,rank_biserial,0.588110463036114,95473,21 pairwise tests,0.0
+Mann-Whitney U,BBB vs GGG,541056994.0,0.0,rank_biserial,0.6914303837792644,57472,21 pairwise tests,0.0
+Mann-Whitney U,CCC vs DDD,302616252.5,0.0,rank_biserial,0.3285617107478733,43933,21 pairwise tests,0.0
+Mann-Whitney U,CCC vs EEE,97735818.0,0.0,rank_biserial,0.4870417231872064,24610,21 pairwise tests,0.0
+Mann-Whitney U,CCC vs FFF,763571933.0,0.0,rank_biserial,0.7146791339200682,69872,21 pairwise tests,0.0
+Mann-Whitney U,CCC vs GGG,224349684.5,0.0,rank_biserial,0.7718432187515818,31871,21 pairwise tests,0.0
+Mann-Whitney U,DDD vs EEE,121350778.5,9.477225065999907e-83,rank_biserial,0.14023127801112611,34997,21 pairwise tests,1.9902172638599805e-81
+Mann-Whitney U,DDD vs FFF,1095261178.5,0.0,rank_biserial,0.5189083942487622,80259,21 pairwise tests,0.0
+Mann-Whitney U,DDD vs GGG,337716371.0,0.0,rank_biserial,0.6471491361982422,42258,21 pairwise tests,0.0
+Mann-Whitney U,EEE vs FFF,300020640.0,0.0,rank_biserial,0.4419325307404933,60936,21 pairwise tests,0.0
+Mann-Whitney U,EEE vs GGG,95056334.0,0.0,rank_biserial,0.6067258793736394,22935,21 pairwise tests,0.0
+Mann-Whitney U,FFF vs GGG,434442003.5,4.218011474594461e-56,rank_biserial,0.08381720340122745,68197,21 pairwise tests,8.857824096648368e-55
