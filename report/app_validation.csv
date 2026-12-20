@@ -1,0 +1,6 @@
+﻿case,expected,result,detail
+Bình thường,Phân tích,PASS,4 dự báo hợp lệ
+Một deadline,Phân tích,PASS,1 dự báo hợp lệ
+Nhiều deadline cùng ngày,Phân tích,PASS,4 dự báo hợp lệ
+Thiếu trọng số,Báo lỗi,PASS,Dòng 1: thiếu trọng số (%)
+Ngày không hợp lệ,Báo lỗi,PASS,"Dòng 1: ngày không hợp lệ, kiểm tra lại năm/tháng/ngày"
