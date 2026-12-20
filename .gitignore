@@ -6,3 +6,5 @@ data/raw/
 data/processed/
 .ipynb_checkpoints/
 .env
+/artifacts/full.joblib
+/artifacts/rf.joblib
