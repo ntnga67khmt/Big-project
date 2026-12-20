@@ -1,0 +1,14 @@
+# NV6 - Cham diem rui ro
+- So dong train: 172,092; test: 43,279.
+- Ty le LATE/NOT_SUBMITTED thuc te: 46.78%.
+- Xac suat rui ro trung binh: 45.63%.
+- Diem mat ky vong trung binh moi bai: 1.892.
+- Nguong p_risk: 0.20 va 0.50 (moc 1/5 va 1/2). Nguong E: 1 va 3 diem phan tram.
+- Nguong co dinh, de giai thich va dung thong nhat tren giao dien; khong chon theo test.
+- E la diem phan tram cua diem hoc phan. Tong qua nhieu bai/sinh vien chi la thong ke tong hop.
+- Chech lech diem ON_TIME va LATE uoc luong tu train, chan am ve 0; neu thieu dung thong ke loai bai/toan bo. Khong suy ra nhan qua.
+- Top 10 xep theo E trung binh moi bai danh gia, khong cong khai ID sinh vien.
+- Kiem chung ty le thuc te tang dan theo cac muc co du lieu: CHUA DAT; can danh gia lai, khong sua nguong theo test.
+- Ma tran phoi hop ca xac suat va tac dong nen ty le thuc te khong nhat thiet tang deu; doi chieu them risk_probability_validation.csv.
+- Xem risk_validation.csv de kiem tra n va ty le moi nhom; nhom rong khong the kiem chung.
+- OULAD khong dai dien cho sinh vien Viet Nam.
