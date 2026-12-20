@@ -1,0 +1,5 @@
+﻿domain,group,n,actual_risk_rate,definition
+TAWOS,above_train_median,3655,0.2290013679890561,Workload open split at train median=1217.0; temporal test
+TAWOS,at_or_below_train_median,1870,0.26684491978609626,Workload open split at train median=1217.0; temporal test
+OULAD,crowding_no,101731,0.3899499660870335,Other deadline +/-7d; historical descriptive rows (not test only)
+OULAD,crowding_yes,113640,0.521744104188666,Other deadline +/-7d; historical descriptive rows (not test only)

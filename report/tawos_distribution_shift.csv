@@ -1,0 +1,3 @@
+﻿experiment,train_n,test_n,project_overlap,macro_f1,roc_auc,heldout_projects,brier,actual_late_rate
+Temporal (HGB),21818,5525,possible,0.44115361877402604,0.5570649105227121,,,
+Unseen projects (HGB),14103,13518,0,0.4044867423665076,0.5734407530923284,"ALOY, APIKIT, BAM, CXX, DM, EVG, STL, USERGRID",0.2563706752258257,0.34428169847610596

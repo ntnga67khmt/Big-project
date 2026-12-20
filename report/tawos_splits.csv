@@ -1,0 +1,5 @@
+﻿split,n,cutoff,purged
+inner_train,17056,2018-03-23 20:31:31,398
+validation,4364,2018-03-23 20:31:31,0
+final_train,21818,2019-05-21 22:39:04,278
+temporal_test,5525,2019-05-21 22:39:04,0
