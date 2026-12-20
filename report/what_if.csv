@@ -1,0 +1,2 @@
+﻿n,n_eligible,min_crowding_7d,before_crowding_7d,after_crowding_7d,before_late,after_late,delta_late,before_missing,after_missing,before_p,after_p,delta_p,before_loss,after_loss,delta_loss
+3000,10322,2,5.743333333333333,0.0,0.04286520860972911,0.07753216279059201,-0.0346669541808629,0.2693482706467294,0.33928130554233804,0.3122134792564585,0.4168134683329301,-0.10459998907647161,0.0,0.0,0.0

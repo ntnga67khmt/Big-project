@@ -1,0 +1,7 @@
+﻿imhof_concept,oulad_proxy,permutation_rank,mean_importance,limitation
+First click relative to deadline,active_days_14d,11,0.012629718724593165,"OULAD has general learning activity, not task-specific first click"
+First click relative to deadline,clicks_14d,3,0.08386825877599938,"OULAD has general learning activity, not task-specific first click"
+Click count,clicks_14d,3,0.08386825877599938,Related proxy; activity window and click unit differ
+Click count,clicks_total,10,0.018627912059231578,Related proxy; activity window and click unit differ
+Deadline type,assessment_type,1,0.12140378780864039,Assessment type/date are not the same as deadline type
+Deadline type,deadline_day,2,0.09719371180347915,Assessment type/date are not the same as deadline type
