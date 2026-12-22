@@ -206,31 +206,6 @@ def weekly_summary(res):
     return out
 
 
-def timeline(res):
-    import matplotlib.pyplot as plt
-    import matplotlib.dates as mdates
-    from matplotlib.lines import Line2D
-    sample = res.head(30)
-    fig, ax = plt.subplots(figsize=(10, max(3, min(13, 1.8 + len(sample)*.36))))
-    y = np.arange(len(sample))
-    for i, row in enumerate(sample.itertuples(index=False)):
-        ax.scatter(row.due, i, s=90, color=COLORS[row.risk_level], zorder=3,
-                   edgecolor="white", linewidth=.8)
-    ax.set_yticks(y, [f"{t} · {m}"[:48] for t, m in zip(sample.task, sample.module)])
-    ax.invert_yaxis()
-    ax.xaxis.set_major_locator(mdates.AutoDateLocator(minticks=2, maxticks=7))
-    ax.xaxis.set_major_formatter(mdates.DateFormatter("%d/%m/%Y"))
-    ax.grid(axis="x", alpha=.23)
-    ax.set_xlabel("Hạn nộp")
-    fig.legend(handles=[Line2D([0], [0], color=c, marker="o", linestyle="",
-                             label=k) for k, c in COLORS.items()],
-              loc="upper center", bbox_to_anchor=(.5, .99), ncol=4,
-              fontsize=8, frameon=False)
-    fig.autofmt_xdate(rotation=25)
-    fig.tight_layout(rect=(0, 0, 1, .85))
-    return fig
-
-
 def fingerprint(raw, profile):
     payload = raw.to_json(orient="split", date_format="iso", force_ascii=False)
     payload += json.dumps(profile, sort_keys=True, ensure_ascii=False)
@@ -241,23 +216,27 @@ def show_results(st, result):
     render_kpis(st, result, "Deadline", "Điểm mất TB / bài", "đ.%")
     st.caption("Xác suất rủi ro = P(trễ) + P(không nộp). Điểm mất là điểm phần trăm kỳ vọng trong môn, không phải điểm số chắc chắn bị mất.")
 
-    table = result[["task", "module", "due", "weight", "p_ontime", "p_late", "p_missing",
+    overview(st,result,"student")
+    selected=filter_table(st,result,"student")
+    table = selected[["task", "module", "due", "weight", "p_ontime", "p_late", "p_missing",
                     "p_risk", "expected_loss", "risk_level", "total_crowding_7d"]].copy()
     table.columns = ["Bài tập", "Môn", "Ngày hạn", "Trọng số (%)", "Đúng hạn", "Trễ",
                      "Không nộp", "Rủi ro", "Điểm mất kỳ vọng", "Mức rủi ro", "Chồng hạn ±7 ngày"]
-    st.subheader("Rủi ro từng deadline")
+    st.subheader("Chi tiết từng bài")
     render_table(st, table, {"Trọng số (%)": "{:.1f}", "Đúng hạn": "{:.1%}",
                              "Trễ": "{:.1%}", "Không nộp": "{:.1%}", "Rủi ro": "{:.1%}",
                              "Điểm mất kỳ vọng": "{:.2f}", "Chồng hạn ±7 ngày": "{:.0f}"},
                  "deadline_risk.csv")
     render_matrix(st, result)
-    st.subheader("Dòng thời gian")
-    fig = timeline(result)
-    st.pyplot(fig, width="stretch")
-    import matplotlib.pyplot as plt
-    plt.close(fig)
-    if len(result) > 30:
-        st.caption("Hiển thị 30 deadline sớm nhất trong biểu đồ. Bảng trên có đầy đủ.")
+    with st.expander("Dòng thời gian theo hạn nộp"):
+        dates=result[["task","module","due","risk_level"]].copy()
+        dates["due"]=dates.due.map(lambda d:d.isoformat())
+        dates["name"]=[f"{i}. {r.task} · {r.module}" for i,r in enumerate(dates.itertuples(),1)]
+        st.vega_lite_chart(dates,{"height":max(105,28*len(dates)), "mark":{"type":"point","filled":True,"size":120},
+            "encoding":{"x":{"field":"due","type":"temporal","title":"Hạn nộp","axis":{"format":"%d/%m/%Y"}},
+            "y":{"field":"name","type":"nominal","sort":None,"title":None,"axis":{"labelLimit":190}},
+            "color":{"field":"risk_level","type":"nominal","scale":{"domain":LEVELS,"range":list(COLORS.values())},"legend":None},
+            "tooltip":[{"field":a,"type":"nominal","title":b} for a,b in [("name","Bài"),("due","Hạn"),("risk_level","Mức")]]}},width="stretch")
     st.subheader("Những tuần cần chú ý")
     weeks = weekly_summary(result)
     crowded = weeks.loc[weeks["Số bài bị chồng hạn"] > 0]
@@ -338,22 +317,24 @@ def student_page(st):
     tabs = st.tabs(["Nhập thông tin", "Kết quả", "Khám phá dữ liệu OULAD", "Giả định và giới hạn"])
     with tabs[0]:
         st.subheader("Hồ sơ học tập")
+        prev = st.session_state.get("saved_profile", {})
         col1, col2, col3 = st.columns(3)
         with col1:
-            age = st.selectbox("Nhóm tuổi", list(AGES))
-            edu = st.selectbox("Trình độ học vấn", list(EDUCATION), index=2)
+            age = st.selectbox("Nhóm tuổi", list(AGES), index=list(AGES).index(prev.get("prof0",list(AGES)[0])), key="prof0")
+            edu = st.selectbox("Trình độ học vấn", list(EDUCATION), index=list(EDUCATION).index(prev.get("prof1",list(EDUCATION)[2])), key="prof1")
         with col2:
-            credits = st.number_input("Số tín chỉ đang học", min_value=0, max_value=360, value=60, step=1)
-            attempts = st.number_input("Số lần học lại", min_value=0, max_value=20, value=0, step=1)
+            credits = st.number_input("Số tín chỉ đang học", min_value=0, max_value=360, value=prev.get("prof2",60), step=1, key="prof2")
+            attempts = st.number_input("Số lần học lại", min_value=prev.get("prof3",0), max_value=20, value=prev.get("prof3",0), step=1, key="prof3")
         with col3:
-            history = st.checkbox("Đã có lịch sử nộp bài", value=True)
+            history = st.checkbox("Đã có lịch sử nộp bài", value=prev.get("prof4",True), key="prof4")
             late = st.number_input("Số bài đã nộp trễ trước mốc dự báo", min_value=0, max_value=300,
-                                   value=1, step=1, disabled=not history)
+                                   value=prev.get("prof5",1), step=1, disabled=not history, key="prof5")
         st.caption("Nếu chưa có lịch sử, bỏ dấu chọn. Số tín chỉ và lịch sử cần quy đổi theo ý nghĩa OULAD, không nhập thông tin cá nhân.")
+        st.session_state["saved_profile"]={f"prof{i}":st.session_state[f"prof{i}"] for i in range(6)}
         profile = {"age_band": AGES[age], "highest_education": EDUCATION[edu],
                    "studied_credits": credits, "num_of_prev_attempts": attempts,
                    "prior_late": float(late) if history else np.nan}
-        st.subheader("Danh sách deadline")
+        st.subheader("Danh sách bài tập")
         st.write("Nhập ngày dạng YYYY-MM-DD; dùng cùng tên môn cho các bài của cùng một môn. Thêm hoặc xóa dòng trực tiếp trong bảng.")
         if "example_table" not in st.session_state:
             st.session_state["example_table"] = example_deadlines()
@@ -367,6 +348,7 @@ def student_page(st):
                                                                             max_value=100., format="%.1f"),
                                  "Loại bài": st.column_config.SelectboxColumn("Loại bài", options=list(KINDS)),
                              })
+        st.session_state["student_draft"]=raw.copy()
         sig = fingerprint(raw, profile)
         if st.button("Phân tích rủi ro", type="primary"):
             st.session_state.pop("result", None)
@@ -379,7 +361,7 @@ def student_page(st):
                 result = analyze(raw, profile, model, impact)
                 st.session_state["result"] = result
                 st.session_state["result_signature"] = sig
-                st.success("Đã phân tích xong. Mở tab Kết quả để xem bảng và dòng thời gian.")
+                st.success("Đã phân tích xong. Mở tab Kết quả để xem biểu đồ và lịch theo tháng.")
             except (ValueError, FileNotFoundError, OSError, KeyError) as exc:
                 st.error(str(exc))
             except Exception as exc:
@@ -460,14 +442,103 @@ def self_test():
 # but the meanings of probability and impact are specific to each domain.
 def render_kpis(st, result, count_label, impact_label, unit):
     high = result.risk_level.isin(["CAO", "NGHIÊM TRỌNG"])
-    cols = st.columns(4)
-    cols[0].metric(count_label, len(result))
-    cols[1].metric("Xác suất rủi ro TB", f"{result.p_risk.mean():.1%}")
-    cols[2].metric("Cao / nghiêm trọng", int(high.sum()))
-    cols[3].metric(impact_label, f"{result.expected_loss.mean():.2f} {unit}")
+    values = [(count_label, str(len(result)), "#66d6c0"),
+              ("Xác suất rủi ro TB", f"{result.p_risk.mean():.1%}", "#8cbcff"),
+              ("Cao / nghiêm trọng", str(int(high.sum())), "#ff9c96"),
+              (impact_label, f"{result.expected_loss.mean():.2f} {unit}", "#ffd38e")]
+    st.markdown('<div class="summary-grid">' + ''.join(
+        f'<div style="border-top:3px solid {color}"><span>{label}</span><strong>{value}</strong></div>'
+        for label, value, color in values) + '</div>', unsafe_allow_html=True)
+
+
+def overview(st, result, key):
+    import calendar
+    from html import escape
+    ranked = result.assign(order=result.risk_level.map(dict(zip(LEVELS,range(4))))).sort_values(
+        ["order","expected_loss"],ascending=False)
+    with st.container(border=True):
+        st.subheader("Công việc cần ưu tiên")
+        st.caption("Xếp theo mức rủi ro, sau đó theo tác động kỳ vọng. Độ dài thanh thể hiện xác suất. Bấm vào từng dòng để xem chi tiết.")
+        unit = "điểm phần trăm" if key == "student" else "SP"
+        rows = ["""<style>
+        .risk-list{display:grid;gap:6px;width:100%;min-width:0}
+        .risk-list details{border-bottom:1px solid #8996aa40;padding:10px 0;min-width:0}
+        .risk-list summary{cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 14px;list-style:none}
+        .risk-list summary::-webkit-details-marker{display:none}
+        .risk-list summary:hover .risk-title{text-decoration:underline}
+        .risk-list .risk-title{font-size:1rem;font-weight:600;overflow-wrap:anywhere;min-width:0}
+        .risk-list .risk-title:before{content:"▸ ";opacity:.7}
+        .risk-list details[open] .risk-title:before{content:"▾ "}
+        .risk-list .risk-tag{padding:3px 10px;border-radius:7px;font-size:.82rem;font-weight:650;color:#182637}
+        .risk-list .risk-track{height:12px;background:#8899ad36;border-radius:6px;overflow:hidden}
+        .risk-list .risk-fill{display:block;height:100%;border-radius:6px}
+        .risk-list .risk-value{font-variant-numeric:tabular-nums;text-align:right;font-weight:650}
+        .risk-list .risk-detail{font-size:.92rem;padding:6px 0;opacity:.9;overflow-wrap:anywhere}
+        @media(max-width:520px){.risk-list .risk-title{grid-column:1/-1}.risk-list .risk-tag{justify-self:start;grid-row:2}.risk-list .risk-track{grid-column:1/-1;grid-row:3}.risk-list .risk-value{grid-row:2;grid-column:2}}
+        </style><div class="risk-list">"""]
+        for i, item in enumerate(ranked.head(10).itertuples(index=False), 1):
+            due = item.due.strftime("%d/%m/%Y") if pd.notna(item.due) else "Chưa đặt"
+            level = item.risk_level
+            title = escape(str(item.task))
+            category = escape(str(item.module if key=="student" else item.issue_type))
+            pct = float(item.p_risk)*100
+            rows.append(f"""<details><summary>
+            <span class="risk-title">{i}. {title}</span>
+            <span class="risk-tag" style="background:{COLOR_BG[level]}">{level.capitalize()}</span>
+            <span class="risk-track"><span class="risk-fill" style="width:{pct:.6f}%;background:{COLORS[level]}"></span></span>
+            <span class="risk-value">{pct:.1f}%</span></summary>
+            <div class="risk-detail">{category} · Hạn {due} · Xác suất {pct:.3f}% · Tác động {item.expected_loss:.2f} {unit}</div></details>""")
+        st.html("".join(rows)+"</div>")
+        if len(ranked)>10:
+            st.caption("Biểu đồ hiển thị 10 việc ưu tiên nhất. Bảng bên dưới có đầy đủ công việc.")
+    dated = ranked[ranked.due.notna()]
+    if dated.empty:
+        st.info("Thêm hạn dự kiến trong bảng nhập để xem lịch.")
+        return
+    with st.expander("Lịch theo tháng", expanded=key=="student"):
+        months = sorted({(d.year,d.month) for d in dated.due})
+        year, month = st.selectbox("Tháng có hạn", months, format_func=lambda v:f"{v[1]:02d}/{v[0]}",
+                                   key=key+"_month")
+        parts = ['<div class="month-grid">']+[f'<b>{w}</b>' for w in ("T2","T3","T4","T5","T6","T7","CN")]
+        by_day = {d:g for d,g in dated.groupby("due")}
+        for week in calendar.Calendar().monthdayscalendar(year,month):
+            for day in week:
+                if not day:
+                    parts.append('<div class="off"></div>')
+                    continue
+                d = date(year,month,day)
+                parts.append(f'<div><b>{day}</b>')
+                if d in by_day:
+                    group=by_day[d]
+                    for row in group.head(2).itertuples():
+                        tip = escape(str(row.task)+" · "+row.risk_level,quote=True)
+                        parts.append(f'<span title="{tip}" style="background:{COLOR_BG[row.risk_level]}">{escape(str(row.task))}</span>')
+                    if len(group)>2:
+                        parts.append(f'<small>+{len(group)-2} việc</small>')
+                parts.append('</div>')
+        st.markdown(''.join(parts)+'</div>',unsafe_allow_html=True)
+        if len(dated)<len(result):
+            st.caption(f"{len(result)-len(dated)} việc chưa có hạn dự kiến.")
+    if len(result)>1:
+        st.caption("Bộ lọc dưới đây chỉ áp dụng cho bảng chi tiết và tệp CSV.")
+    return
+
+
+def filter_table(st, result, key):
+    left,right=st.columns([1,2])
+    query=left.text_input("Tìm theo tên",key=key+"_query",placeholder="Nhập tên công việc…")
+    levels=right.multiselect("Lọc theo mức rủi ro", LEVELS, key=key+"_levels",placeholder="Tất cả các mức")
+    frame=result[result.task.str.casefold().str.contains(query.strip().casefold(),regex=False)]
+    if levels:
+        frame=frame[frame.risk_level.isin(levels)]
+    st.caption(f"Hiển thị {len(frame)}/{len(result)} dòng.")
+    return frame
 
 
 def render_table(st, table, formats, filename):
+    if table.empty:
+        st.info("Không tìm thấy công việc phù hợp. Hãy xóa từ khóa hoặc bỏ bộ lọc.")
+        return
     style = table.style.format(formats, na_rep="—")
     style = style.apply(lambda s: [f"background-color: {COLOR_BG[v]}; color: #1b2028; font-weight: bold"
                                   for v in s], subset=["Mức rủi ro"])
@@ -614,10 +685,12 @@ def show_software_results(st, result, model):
     st.caption("Điểm rủi ro = P(trễ tương đối) × story point. Không phải chi phí, số giờ hay xác suất trễ hạn dự kiến.")
     formats = {"Story point": "{:.2f}", "Bình thường": "{:.1%}",
                "Trễ tương đối": "{:.1%}", "Điểm rủi ro": "{:.2f}"}
+    overview(st,result,"software")
+    selected=filter_table(st,result,"software")
     st.subheader("Rủi ro từng công việc")
-    render_table(st, software_display(result), formats, "software_risk.csv")
+    render_table(st, software_display(selected), formats, "software_risk.csv")
     render_matrix(st, result)
-    st.subheader("5 công việc cần ưu tiên")
+    st.subheader(f"{min(5,len(result))} công việc cần ưu tiên")
     top = result.assign(level_order=result.risk_level.map({k:i for i,k in enumerate(LEVELS)}))
     top = top.sort_values(["level_order", "risk_score"], ascending=False).head(5)
     st.dataframe(software_display(top).style.format(formats, na_rep="—"), hide_index=True, width="stretch")
@@ -642,7 +715,10 @@ def show_software_results(st, result, model):
     side = pd.DataFrame({"Tên việc": result.task,
                          "P(trễ) trước": result.p_risk, "P(trễ) sau": after.p_risk,
                          "Điểm trước": result.risk_score, "Điểm sau": after.risk_score})
-    st.dataframe(side.style.format({"P(trễ) trước": "{:.1%}", "P(trễ) sau": "{:.1%}",
+    side["Đầu vào trước"]=result[action]
+    side["Đầu vào sau"]=after[action]
+    st.caption(f"Thay đổi xác suất trung bình (sau − trước) {100*(comparison['after_p']-comparison['before_p']):+.5f} điểm phần trăm.")
+    st.dataframe(side.style.format({"P(trễ) trước": "{:.4%}", "P(trễ) sau": "{:.4%}",
                                     "Điểm trước": "{:.2f}", "Điểm sau": "{:.2f}"}),
                  hide_index=True, width="stretch")
     st.caption("Chỉ mô phỏng thay đổi đặc trưng trên cùng các công việc, không phải bằng chứng nhân quả. "
@@ -718,6 +794,7 @@ def software_page(st):
             "Số việc đang mở": st.column_config.NumberColumn("Số việc đang mở", min_value=0, max_value=1000000, step=1),
             "Hạn dự kiến": st.column_config.TextColumn("Hạn dự kiến (YYYY-MM-DD)"),
         })
+        st.session_state["sw_draft"]=raw.copy()
         sig = fingerprint(raw, {"model_stamps": stamps})
         if st.button("Phân tích rủi ro", type="primary", key="sw_analyze"):
             st.session_state.pop("sw_result", None)
@@ -746,12 +823,44 @@ def software_page(st):
 
 def main():
     import streamlit as st
-    st.set_page_config(page_title="Quản lý rủi ro deadline", page_icon="📅", layout="wide")
-    st.title("Quản lý rủi ro deadline")
-    # Shared entry point; model-specific input and units stay separate.
-    domain = st.radio("Lĩnh vực", ["Sinh viên", "Dự án phần mềm (Doanh nghiệp)"],
-                      horizontal=True, key="risk_domain")
-    if domain == "Sinh viên":
+    st.set_page_config(page_title="Lịch & rủi ro", page_icon="📅", layout="wide")
+    st.markdown("""<style>
+    .block-container{max-width:1300px;padding-top:3.7rem;padding-bottom:4rem}
+    .summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:10px 0}
+    .summary-grid>div{padding:16px;border-radius:12px;background:#142738;color:white}
+    .summary-grid span{font-size:.94rem;color:#d8e2ea}
+    .summary-grid strong{display:block;font-size:1.8rem;letter-spacing:-.04em}
+    .month-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+    .month-grid>div{border:1px solid #8795aa55;border-radius:8px;min-height:86px;padding:6px;text-align:left}
+    .month-grid .off{opacity:.25;background:#8997a822}
+    .month-grid span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#182637;
+    padding:2px 5px;border-radius:5px;font-size:.8rem;margin-top:3px}
+    .month-grid>b{font-size:.82rem;padding:.5rem 0}
+    .st-key-risk_domain label p{font-size:1.02rem}
+    [data-testid="stTabs"] button p{font-weight:600;font-size:.96rem}
+    [data-testid="stSidebar"] h2{letter-spacing:-.035em}
+    @media(max-width:760px){.summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .summary-grid strong{font-size:1.4rem}.month-grid>div{padding:2px;min-height:65px}
+    .month-grid span{font-size:.7rem;padding:1px}}
+    </style>""",unsafe_allow_html=True)
+    with st.sidebar:
+        st.header("Lịch & rủi ro")
+        domain=st.radio("Chế độ phân tích", ["Sinh viên","Dự án phần mềm"], key="risk_domain")
+        student=domain=="Sinh viên"
+        st.divider()
+        st.markdown("**Đọc kết quả**")
+        st.write("Rủi ro gồm nộp trễ và không nộp." if student else
+                 "Trễ tương đối được xác định theo thời gian xử lý trong dữ liệu TAWOS.")
+        for level in LEVELS:
+            st.markdown(f'<div style="font-size:.84rem"><span style="color:{COLORS[level]}">●</span> &nbsp;{level.capitalize()}</div>',unsafe_allow_html=True)
+        st.caption("Mức rủi ro kết hợp xác suất và tác động. Tải CSV để lưu kết quả trước khi đóng trang.")
+    if st.session_state.get("last_domain")!=domain:
+        st.session_state["last_domain"]=domain
+        for table,draft in [("example_table","student_draft"),("sw_example","sw_draft")]:
+            if draft in st.session_state:
+                st.session_state[table]=st.session_state[draft].copy()
+    st.title("Lịch nộp bài" if student else "Rủi ro dự án phần mềm")
+    if student:
         student_page(st)
     else:
         software_page(st)
