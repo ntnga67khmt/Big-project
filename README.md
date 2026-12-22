@@ -1,6 +1,50 @@
 # OULAD — Phân tích rủi ro trễ deadline
 Mã tham khảo học tập theo đặc tả BTL v6. Bao gồm quy trình NV0–NV8 và notebook khởi đầu NV11; NV9–10 (TAWOS) chưa được hiện thực. Không có số liệu kết quả giả định thay cho OULAD. Chưa chạy toàn bộ trên dữ liệu thật. Nhóm phải đọc, kiểm chứng, sửa code và tự nhận xét trước khi nộp.
 
+## Phân tích rủi ro trễ deadline khi nhiều việc chồng nhau
+
+Dự án sử dụng Python và học máy để hỗ trợ sinh viên sắp xếp lịch nộp bài và nhóm phát triển phần mềm ưu tiên công việc. Ứng dụng Streamlit có hai chế độ dùng chung ma trận rủi ro 3 × 3.
+
+- **Sinh viên (OULAD)** — Ước lượng xác suất nộp đúng hạn, nộp trễ và không nộp. Tác động được tính bằng điểm phần trăm mất kỳ vọng trong môn học.
+- **Dự án phần mềm (TAWOS)** — Ước lượng khả năng thời gian xử lý công việc vượt phân vị 75% của nhóm tham chiếu trong tập huấn luyện. Hạn dự kiến trên giao diện chỉ dùng để lập kế hoạch.
+
+### Nội dung từng nhiệm vụ
+
+| Nhiệm vụ | Công việc và kết quả | Mã nguồn chính |
+|---|---|---|
+| NV1 · Kiểm tra dữ liệu | Đọc 7 bảng OULAD, kiểm tra kiểu dữ liệu, giá trị thiếu, bản ghi trùng và tính nhất quán giữa các bảng. | [load_audit.py](src/load_audit.py) |
+| NV2 · Tạo nhãn | Ghép thông tin sinh viên và bài tập để phân loại từng trường hợp thành đúng hạn, trễ hoặc không nộp. | [build_labels.py](src/build_labels.py) |
+| NV3 · Tạo đặc trưng | Tính số deadline gần nhau trong khoảng ±7 và ±14 ngày, lịch sử nộp bài và hoạt động học tập từ thông tin đã biết tại mốc dự báo. | [features.py](src/features.py) |
+| NV4 · Khám phá dữ liệu | Tạo 12 biểu đồ, so sánh các nhóm sinh viên và kiểm định mối liên hệ giữa lịch nộp bài và tình trạng nộp trễ. | [eda.py](src/eda.py) |
+| NV5 · Huấn luyện mô hình | So sánh mô hình cơ sở, hồi quy logistic, Random Forest và HistGradientBoosting. Tinh chỉnh tham số và hiệu chỉnh xác suất cho mô hình đầy đủ và rút gọn. | [models.py](src/models.py) |
+| NV6 · Chấm điểm rủi ro | Kết hợp xác suất trễ hoặc không nộp với điểm mất kỳ vọng, phân thành 4 mức rủi ro và đối chiếu với tỷ lệ thực tế. | [risk.py](src/risk.py), [risk_core.py](src/risk_core.py) |
+| NV7 · Diễn giải và mô phỏng | Phân tích ảnh hưởng của các đặc trưng, mô phỏng giảm chồng hạn và kiểm tra khả năng dự báo ở năm học hoặc môn học mới. | [explain_shift.py](src/explain_shift.py) |
+| NV8 · Giao diện sinh viên | Nhập hồ sơ và deadline, xem bảng dự báo, dòng thời gian, tuần có nhiều hạn gần nhau và gợi ý ưu tiên. | [streamlit_app.py](app/streamlit_app.py) |
+| NV9 · Phân tích TAWOS | Trích xuất dữ liệu dự án phần mềm, tạo nhãn trễ tương đối, đánh giá theo thời gian và trên các dự án chưa xuất hiện trong tập huấn luyện. | [domain_software.py](src/domain_software.py), [tawos_analysis.py](src/tawos_analysis.py) |
+| NV10 · Giao diện dự án phần mềm | Tích hợp hai chế độ, hiển thị ma trận rủi ro, xếp hạng tối đa 5 công việc và mô phỏng thay đổi số việc mở, story point hoặc mức ưu tiên. | [streamlit_app.py](app/streamlit_app.py) |
+
+### Kết quả và giới hạn
+
+| Thực nghiệm | Kết quả | Nhận xét |
+|---|---|---|
+| OULAD · NV5 | Macro-F1 trên tập kiểm thử đạt 0,7827 với mô hình đầy đủ đã hiệu chỉnh và 0,6568 với mô hình rút gọn đã hiệu chỉnh. | Giao diện sinh viên dùng mô hình rút gọn để giảm thông tin cần nhập. |
+| OULAD · NV6 | Tỷ lệ rủi ro thực tế ở nhóm trung bình là 77,34%, nhóm cao là 61,69%. | Tỷ lệ thực tế chưa tăng đều theo 4 mức. Khi đọc ma trận cần xem cả xác suất và tác động. |
+| OULAD · NV7 | Macro-F1 giảm từ 0,7839 khi chia theo nhóm xuống 0,6375 khi huấn luyện trên năm 2013 và kiểm thử trên năm 2014. | Khả năng dự báo thay đổi theo thời gian. Mô phỏng thay đổi lịch chưa chứng minh quan hệ nhân quả. |
+| TAWOS · NV9 | Hồi quy logistic được chọn theo Macro-F1 trên tập xác thực. Trên tập kiểm thử theo thời gian, Macro-F1 đạt 0,5127 và ROC-AUC đạt 0,5294. | Khả năng phân biệt hai lớp còn hạn chế. Dữ liệu dự án mã nguồn mở chưa đại diện cho mọi doanh nghiệp. |
+
+### Kiểm thử và mở giao diện trên Windows
+
+Sau khi cài thư viện và tạo các tệp mô hình của NV5, NV6 và NV9, mở CMD tại thư mục gốc của dự án và chạy lần lượt các lệnh sau.
+
+```cmd
+venv\Scripts\activate.bat
+python app/streamlit_app.py --self-test
+python -m streamlit run app/streamlit_app.py
+```
+
+Lần kiểm thử logic trên máy phát triển đạt **12/12 ca**, gồm 5 ca sinh viên và 7 ca phần mềm. Để xem giao diện, mở địa chỉ Local URL do Streamlit hiển thị và giữ cửa sổ CMD đang chạy.
+
+
 ## 1. Môi trường Windows
 Dùng Python 3.11 (đã chọn phiên bản thư viện cố định trong requirements.txt). Trong CMD ở thư mục gốc:
 ```bat
