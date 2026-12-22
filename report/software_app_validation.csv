@@ -1,0 +1,8 @@
+﻿case,expected,result,detail
+Bình thường,Phân tích,PASS,4 dự báo hợp lệ
+Thiếu story point,Báo lỗi,PASS,Dòng 1: thiếu story point
+Cùng mức ưu tiên,Phân tích,PASS,4 dự báo hợp lệ
+Một công việc,Phân tích,PASS,1 dự báo hợp lệ
+What-if: workload_open,So sánh,PASS,So sánh trước/sau hợp lệ
+What-if: story_point,So sánh,PASS,So sánh trước/sau hợp lệ
+What-if: priority,So sánh,PASS,So sánh trước/sau hợp lệ

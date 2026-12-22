@@ -1,7 +1,7 @@
-"""NV8 - Giao dien du doan rui ro deadline sinh vien.
+"""NV10 - Giao dien rui ro da linh vuc: OULAD va TAWOS.
 Chay tu thu muc goc:
     python -m streamlit run app/streamlit_app.py
-Kiem tra 5 ca voi model that:
+Kiem tra ca hai linh vuc voi model da luu:
     python app/streamlit_app.py --self-test
 Khong huan luyen lai, khong ghi thong tin ca nhan.
 """
@@ -25,7 +25,10 @@ if str(ROOT) not in sys.path:
 from src.features import deadline_crowding
 from src.models import REDUCED, LABELS
 from src.risk import StudentDomain, build_risk_table
-from src.risk_core import LEVELS
+from src.risk_core import LEVELS, BANDS, MATRIX, risk_matrix, mitigation
+from src.domain_software import (SoftwareDomain, FEATURES as SOFTWARE_FEATURES,
+                                 LABELS as SOFTWARE_LABELS, SOFTWARE_P_THRESHOLDS,
+                                 SOFTWARE_IMPACT_THRESHOLDS)
 
 ARTIFACTS = ROOT / "artifacts"
 REPORT = ROOT / "report"
@@ -219,12 +222,12 @@ def timeline(res):
     ax.xaxis.set_major_formatter(mdates.DateFormatter("%d/%m/%Y"))
     ax.grid(axis="x", alpha=.23)
     ax.set_xlabel("Hạn nộp")
-    ax.legend(handles=[Line2D([0], [0], color=c, marker="o", linestyle="",
+    fig.legend(handles=[Line2D([0], [0], color=c, marker="o", linestyle="",
                              label=k) for k, c in COLORS.items()],
-              loc="upper center", bbox_to_anchor=(.5, 1.17), ncol=2,
+              loc="upper center", bbox_to_anchor=(.5, .99), ncol=4,
               fontsize=8, frameon=False)
     fig.autofmt_xdate(rotation=25)
-    fig.tight_layout()
+    fig.tight_layout(rect=(0, 0, 1, .85))
     return fig
 
 
@@ -235,27 +238,19 @@ def fingerprint(raw, profile):
 
 
 def show_results(st, result):
-    high = result.risk_level.isin(["CAO", "NGHIÊM TRỌNG"])
-    cols = st.columns(4)
-    cols[0].metric("Deadline", len(result))
-    cols[1].metric("Xác suất rủi ro TB", f"{result.p_risk.mean():.1%}")
-    cols[2].metric("Cao / nghiêm trọng", int(high.sum()))
-    cols[3].metric("Điểm mất TB / bài", f"{result.expected_loss.mean():.2f} đ.%")
+    render_kpis(st, result, "Deadline", "Điểm mất TB / bài", "đ.%")
     st.caption("Xác suất rủi ro = P(trễ) + P(không nộp). Điểm mất là điểm phần trăm kỳ vọng trong môn, không phải điểm số chắc chắn bị mất.")
 
     table = result[["task", "module", "due", "weight", "p_ontime", "p_late", "p_missing",
                     "p_risk", "expected_loss", "risk_level", "total_crowding_7d"]].copy()
     table.columns = ["Bài tập", "Môn", "Ngày hạn", "Trọng số (%)", "Đúng hạn", "Trễ",
                      "Không nộp", "Rủi ro", "Điểm mất kỳ vọng", "Mức rủi ro", "Chồng hạn ±7 ngày"]
-    style = table.style.format({"Trọng số (%)": "{:.1f}", "Đúng hạn": "{:.1%}",
-                               "Trễ": "{:.1%}", "Không nộp": "{:.1%}", "Rủi ro": "{:.1%}",
-                               "Điểm mất kỳ vọng": "{:.2f}", "Chồng hạn ±7 ngày": "{:.0f}"})
-    style = style.apply(lambda s: [f"background-color: {COLOR_BG[v]}; color: #1b2028; font-weight: bold"
-                                   for v in s], subset=["Mức rủi ro"])
     st.subheader("Rủi ro từng deadline")
-    st.dataframe(style, width="stretch", hide_index=True)
-    st.download_button("Tải bảng kết quả CSV", table.to_csv(index=False).encode("utf-8-sig"),
-                       file_name="deadline_risk.csv", mime="text/csv")
+    render_table(st, table, {"Trọng số (%)": "{:.1f}", "Đúng hạn": "{:.1%}",
+                             "Trễ": "{:.1%}", "Không nộp": "{:.1%}", "Rủi ro": "{:.1%}",
+                             "Điểm mất kỳ vọng": "{:.2f}", "Chồng hạn ±7 ngày": "{:.0f}"},
+                 "deadline_risk.csv")
+    render_matrix(st, result)
     st.subheader("Dòng thời gian")
     fig = timeline(result)
     st.pyplot(fig, width="stretch")
@@ -333,10 +328,7 @@ def show_limits(st):
     st.markdown("[Nguồn OULAD — Kuzilek và cộng sự (2017)](https://doi.org/10.1038/sdata.2017.171)")
 
 
-def main():
-    import streamlit as st
-    st.set_page_config(page_title="Quản lý rủi ro deadline", page_icon="📅", layout="wide")
-    st.title("Quản lý rủi ro deadline")
+def student_page(st):
     st.caption("Lập kế hoạch học tập bằng dự báo xác suất và ma trận rủi ro OULAD.")
     # Cache model theo thoi gian sua file, tranh dung artifact cu khi thay model.
     @st.cache_resource(show_spinner="Đang nạp mô hình NV5...")
@@ -463,8 +455,371 @@ def self_test():
     print("5/5 PASS - Da hoan thanh kiem thu logic NV8!")
 
 
+
+# Shared UI components. The two RiskDomain implementations share risk_core,
+# but the meanings of probability and impact are specific to each domain.
+def render_kpis(st, result, count_label, impact_label, unit):
+    high = result.risk_level.isin(["CAO", "NGHIÊM TRỌNG"])
+    cols = st.columns(4)
+    cols[0].metric(count_label, len(result))
+    cols[1].metric("Xác suất rủi ro TB", f"{result.p_risk.mean():.1%}")
+    cols[2].metric("Cao / nghiêm trọng", int(high.sum()))
+    cols[3].metric(impact_label, f"{result.expected_loss.mean():.2f} {unit}")
+
+
+def render_table(st, table, formats, filename):
+    style = table.style.format(formats, na_rep="—")
+    style = style.apply(lambda s: [f"background-color: {COLOR_BG[v]}; color: #1b2028; font-weight: bold"
+                                  for v in s], subset=["Mức rủi ro"])
+    st.dataframe(style, width="stretch", hide_index=True)
+    st.download_button("Tải bảng kết quả CSV", table.to_csv(index=False).encode("utf-8-sig"),
+                       file_name=filename, mime="text/csv", key=filename)
+
+
+def render_matrix(st, result):
+    st.subheader("Ma trận rủi ro 3 × 3")
+    st.caption("Hàng: xác suất · Cột: tác động kỳ vọng. Mỗi ô ghi số công việc và mức rủi ro.")
+    counts = risk_matrix(result)
+    names = ["Thấp", "Vừa", "Cao"]
+    cells = pd.DataFrame([[f"{int(counts.loc[p, i])} · {MATRIX[p, i]}" for i in BANDS]
+                          for p in BANDS], columns=names, index=names)
+    colors = pd.DataFrame([[f"background-color: {COLOR_BG[MATRIX[p,i]]}; color: #1b2028"
+                            for i in BANDS] for p in BANDS], columns=names, index=names)
+    st.dataframe(cells.style.apply(lambda _: colors, axis=None), width="stretch")
+
+
+SW_COLUMNS = ["Tên việc", "Loại issue", "Mức ưu tiên", "Story point",
+              "Số việc đang mở", "Hạn dự kiến"]
+
+
+def load_software():
+    files = [ARTIFACTS / "software_model.joblib", ARTIFACTS / "software_model_metadata.json"]
+    missing = [p.name for p in files if not p.is_file()]
+    if missing:
+        raise FileNotFoundError("Thiếu artifacts/" + ", artifacts/".join(missing) +
+                                ". Hãy chạy NV9 trước.")
+    meta = json.loads(files[1].read_text(encoding="utf-8"))
+    if meta.get("sklearn_version") != sklearn.__version__:
+        raise ValueError("Phiên bản scikit-learn không khớp NV9: cần " +
+                         str(meta.get("sklearn_version")) + ", hiện có " + sklearn.__version__)
+    if meta.get("features") != list(SOFTWARE_FEATURES):
+        raise ValueError("Đặc trưng trong metadata không khớp SoftwareDomain.")
+    if (tuple(meta.get("p_thresholds", [])) != SOFTWARE_P_THRESHOLDS or
+            tuple(meta.get("impact_thresholds", [])) != SOFTWARE_IMPACT_THRESHOLDS):
+        raise ValueError("Ngưỡng rủi ro không khớp NV9.")
+    model = joblib.load(files[0])
+    if set(model.classes_) != set(SOFTWARE_LABELS):
+        raise ValueError("Model NV9 không có đủ hai nhãn.")
+    if hasattr(model, "feature_names_in_") and list(model.feature_names_in_) != list(SOFTWARE_FEATURES):
+        raise ValueError("Thứ tự đặc trưng model không khớp NV9.")
+    software_categories(model)
+    return model, meta
+
+
+def software_categories(model):
+    encoder = model.named_steps["prep"].named_transformers_["cat"].named_steps["encode"]
+    opts = [[str(v) for v in group if not blank(v) and str(v) != "UNKNOWN"]
+            for group in encoder.categories_[:2]]
+    if len(opts) != 2 or any(not v for v in opts):
+        raise ValueError("Không đọc được loại issue và mức ưu tiên từ model NV9.")
+    return opts[0], opts[1]
+
+
+def example_software(model):
+    types, priorities = software_categories(model)
+    pick = lambda options, value, i: value if value in options else options[i % len(options)]
+    today = date.today()
+    return pd.DataFrame([
+        ["Sửa lỗi đăng nhập", pick(types, "Bug", 0), pick(priorities, "Major", 0), 5., 12, str(today + timedelta(days=7))],
+        ["Tạo chức năng tìm kiếm", pick(types, "Story", 1), pick(priorities, "Critical", 1), 8., 18, str(today + timedelta(days=14))],
+        ["Cập nhật tài liệu", pick(types, "Task", 2), pick(priorities, "Minor", 2), 2., 5, ""],
+        ["Kiểm thử API", pick(types, "Task", 2), pick(priorities, "Major", 0), 3., 9, str(today + timedelta(days=10))],
+    ], columns=SW_COLUMNS)
+
+
+def validate_software_input(raw, model):
+    types, priorities = software_categories(model)
+    if not set(SW_COLUMNS).issubset(raw.columns):
+        raise ValueError("Bảng thiếu cột. Hãy tải lại trang.")
+    if len(raw) > MAX_ROWS:
+        raise ValueError(f"Chỉ hỗ trợ tối đa {MAX_ROWS} công việc một lần.")
+    records, errors = [], []
+    for i, (_, row) in enumerate(raw[SW_COLUMNS].iterrows(), 1):
+        if all(blank(v) for v in row):
+            continue
+        try:
+            if blank(row["Tên việc"]):
+                raise ValueError("thiếu tên việc")
+            if row["Loại issue"] not in types or row["Mức ưu tiên"] not in priorities:
+                raise ValueError("hãy chọn loại issue và ưu tiên trong danh sách")
+            if blank(row["Story point"]):
+                raise ValueError("thiếu story point")
+            sp = float(row["Story point"])
+            if not np.isfinite(sp) or not 0.000001 <= sp <= 100:
+                raise ValueError("story point phải lớn hơn hoặc bằng 0.000001 và không vượt 100")
+            if blank(row["Số việc đang mở"]):
+                raise ValueError("thiếu số việc đang mở")
+            workload = float(row["Số việc đang mở"])
+            if not np.isfinite(workload) or not 0 <= workload <= 1000000 or not workload.is_integer():
+                raise ValueError("số việc đang mở phải là số nguyên không âm, tối đa 1.000.000")
+            due = None if blank(row["Hạn dự kiến"]) else parse_date(row["Hạn dự kiến"])
+            records.append({"task": str(row["Tên việc"]).strip(), "issue_type": row["Loại issue"],
+                            "priority": row["Mức ưu tiên"], "story_point": sp,
+                            "workload_open": int(workload), "due": due})
+        except (ValueError, TypeError) as exc:
+            errors.append(f"Dòng {i}: {exc}")
+    if errors:
+        raise ValueError("\n".join(errors))
+    if not records:
+        raise ValueError("Hãy nhập ít nhất một công việc.")
+    return pd.DataFrame(records)
+
+
+def analyze_software(raw, model):
+    clean = validate_software_input(raw, model)
+    return SoftwareDomain().predict_risk(model, clean)
+
+
+def software_scenario(before, model, action, amount):
+    """Same work items, change one feature; never interpret as causal."""
+    clean = before[["task", "issue_type", "priority", "story_point", "workload_open", "due"]].copy()
+    if action == "workload_open":
+        if not 0 <= amount <= 100:
+            raise ValueError("Tỷ lệ giảm không hợp lệ.")
+        clean["workload_open"] = np.floor(clean.workload_open * (1 - amount / 100)).astype(int)
+    elif action == "story_point":
+        if not 0 <= amount < 100:
+            raise ValueError("Tỷ lệ giảm không hợp lệ.")
+        clean["story_point"] = (clean.story_point * (1 - amount / 100)).clip(lower=.000001)
+    elif action == "priority":
+        if amount not in software_categories(model)[1]:
+            raise ValueError("Mức ưu tiên không hợp lệ.")
+        clean["priority"] = amount
+    else:
+        raise ValueError("Kịch bản chưa được hỗ trợ.")
+    after = SoftwareDomain().predict_risk(model, clean)
+    return after, mitigation(before, after)
+
+
+def software_display(result):
+    table = result[["task", "issue_type", "priority", "story_point", "workload_open", "due",
+                    "p_normal", "p_risk", "risk_score", "risk_level"]].copy()
+    table.columns = ["Tên việc", "Loại issue", "Ưu tiên", "Story point", "Số việc mở",
+                     "Hạn dự kiến", "Bình thường", "Trễ tương đối", "Điểm rủi ro", "Mức rủi ro"]
+    return table
+
+
+def show_software_results(st, result, model):
+    render_kpis(st, result, "Công việc", "Điểm rủi ro TB", "SP")
+    st.caption("Điểm rủi ro = P(trễ tương đối) × story point. Không phải chi phí, số giờ hay xác suất trễ hạn dự kiến.")
+    formats = {"Story point": "{:.2f}", "Bình thường": "{:.1%}",
+               "Trễ tương đối": "{:.1%}", "Điểm rủi ro": "{:.2f}"}
+    st.subheader("Rủi ro từng công việc")
+    render_table(st, software_display(result), formats, "software_risk.csv")
+    render_matrix(st, result)
+    st.subheader("5 công việc cần ưu tiên")
+    top = result.assign(level_order=result.risk_level.map({k:i for i,k in enumerate(LEVELS)}))
+    top = top.sort_values(["level_order", "risk_score"], ascending=False).head(5)
+    st.dataframe(software_display(top).style.format(formats, na_rep="—"), hide_index=True, width="stretch")
+
+    st.subheader("Thử phương án giảm rủi ro (what-if)")
+    choices = {v["factor"]: v["action"] for v in SoftwareDomain().mitigation_options()}
+    action = st.selectbox("Phương án", list(choices), format_func=lambda k: choices[k],
+                          key="sw_whatif_action")
+    if action == "priority":
+        amount = st.selectbox("Mức ưu tiên mới cho các việc", software_categories(model)[1],
+                              key="sw_whatif_priority")
+    else:
+        amount = st.slider("Tỷ lệ giảm (%)", 0, 90, 30, 5, key=f"sw_whatif_{action}")
+    after, comparison = software_scenario(result, model, action, amount)
+    c1, c2, c3 = st.columns(3)
+    c1.metric("P(trễ) trước", f"{comparison['before_p']:.1%}")
+    c2.metric("P(trễ) sau", f"{comparison['after_p']:.1%}",
+              f"{-comparison['delta_p']*100:+.2f} điểm %",
+              delta_color="inverse")
+    c3.metric("Điểm rủi ro TB sau", f"{comparison['after_loss']:.2f} SP",
+              f"{-comparison['delta_loss']:+.2f} SP", delta_color="inverse")
+    side = pd.DataFrame({"Tên việc": result.task,
+                         "P(trễ) trước": result.p_risk, "P(trễ) sau": after.p_risk,
+                         "Điểm trước": result.risk_score, "Điểm sau": after.risk_score})
+    st.dataframe(side.style.format({"P(trễ) trước": "{:.1%}", "P(trễ) sau": "{:.1%}",
+                                    "Điểm trước": "{:.2f}", "Điểm sau": "{:.2f}"}),
+                 hide_index=True, width="stretch")
+    st.caption("Chỉ mô phỏng thay đổi đặc trưng trên cùng các công việc, không phải bằng chứng nhân quả. "
+               "Giảm story point chỉ thay đổi ước lượng từng việc, không mô phỏng đầy đủ các việc con mới. "
+               "Nếu xác suất tăng, giữ nguyên kết quả và xem đó là giới hạn của mô hình.")
+
+
+def show_software_exploration(st):
+    st.subheader("Dữ liệu TAWOS")
+    st.caption("Biểu đồ và kết quả thực nghiệm trên bộ dữ liệu NV9; không phải dữ liệu vừa nhập.")
+    pics = [("tawos_eda_type.png", "Rủi ro theo loại issue"),
+            ("tawos_eda_story_point.png", "Rủi ro theo story point"),
+            ("tawos_eda_workload.png", "Rủi ro theo số công việc mở"),
+            ("tawos_risk_validation.png", "Kiểm chứng mức rủi ro")]
+    cols = st.columns(2)
+    for i, (filename, title) in enumerate(pics):
+        with cols[i % 2]:
+            st.markdown(f"**{title}**")
+            path = FIGURES / filename
+            if path.is_file():
+                st.image(str(path), width="stretch")
+            else:
+                st.caption(f"Chưa có figures/{filename}.")
+    path = REPORT / "tawos_model_comparison.csv"
+    if path.is_file():
+        st.subheader("So sánh mô hình NV9")
+        try:
+            st.dataframe(pd.read_csv(path), hide_index=True, width="stretch")
+        except (ValueError, OSError):
+            st.caption("Chưa đọc được bảng so sánh NV9.")
+
+
+def show_software_limits(st):
+    st.subheader("Giả định và giới hạn")
+    st.markdown("""
+- TAWOS là dữ liệu dự án phần mềm mã nguồn mở, không đại diện cho tất cả doanh nghiệp.
+- Nhãn trễ tương đối: thời gian giải quyết vượt phân vị 75% từ tập huấn luyện theo dự án và loại issue (có nhóm dự phòng). Không phải trễ deadline thực tế.
+- Đầu vào là thông tin được biết tại mốc dự báo của NV9, ngay trước trạng thái In Progress đầu tiên; ngày hạn nhập chỉ để lập kế hoạch, không là biến mô hình.
+- Không yêu cầu mã người báo việc, độ dài mô tả, tháng hoặc thứ tạo issue; các biến này được xử lý thiếu bằng pipeline đã huấn luyện. Dự báo với thông tin rút gọn có thể kém hơn đánh giá NV9.
+- Số việc đang mở cần cùng cách tính với workload_open của NV9. Story point chỉ là proxy độ phức tạp tương đối, không quy đổi thành giờ hay tiền.
+- Chưa mô hình hóa chi phí nhân sự, phạt hợp đồng, năng lực nhóm, quan hệ phụ thuộc, lịch làm việc và hạn giao thực tế. Cần thêm các dữ liệu này để triển khai và kiểm chứng trong doanh nghiệp.
+- Dùng dự báo để tham khảo; không thay thế quyết định của quản lý dự án. Không nhập dữ liệu mật, tên người hoặc thông tin định danh.
+""")
+
+
+def software_page(st):
+    st.caption("Hỗ trợ lập kế hoạch dự án phần mềm theo mô hình TAWOS.")
+    @st.cache_resource(show_spinner="Đang nạp mô hình NV9...")
+    def cached_software(stamps):
+        return load_software()
+    try:
+        paths = [ARTIFACTS / "software_model.joblib", ARTIFACTS / "software_model_metadata.json"]
+        stamps = tuple(p.stat().st_mtime_ns if p.is_file() else None for p in paths)
+        model, meta = cached_software(stamps)
+        types, priorities = software_categories(model)
+    except Exception as exc:
+        st.error(f"Không thể nạp mô hình NV9: {exc}")
+        st.info("Chế độ sinh viên vẫn dùng được. Kiểm tra artifacts NV9 và venv.")
+        return
+    tabs = st.tabs(["Nhập thông tin", "Kết quả", "Khám phá dữ liệu TAWOS", "Giả định và giới hạn"])
+    with tabs[0]:
+        st.subheader("Danh sách công việc")
+        st.write("Nhập story point và số việc đang mở. Hạn dự kiến không bắt buộc (YYYY-MM-DD).")
+        st.caption("Loại issue và ưu tiên theo danh mục của mô hình TAWOS; không nhập dữ liệu cá nhân.")
+        if "sw_example" not in st.session_state:
+            st.session_state["sw_example"] = example_software(model)
+        raw = st.data_editor(st.session_state["sw_example"], num_rows="dynamic", hide_index=True,
+                             width="stretch", key="sw_editor", column_config={
+            "Tên việc": st.column_config.TextColumn("Tên việc", required=True),
+            "Loại issue": st.column_config.SelectboxColumn("Loại issue", options=types),
+            "Mức ưu tiên": st.column_config.SelectboxColumn("Mức ưu tiên", options=priorities),
+            "Story point": st.column_config.NumberColumn("Story point", min_value=.000001, max_value=100., format="%.2f"),
+            "Số việc đang mở": st.column_config.NumberColumn("Số việc đang mở", min_value=0, max_value=1000000, step=1),
+            "Hạn dự kiến": st.column_config.TextColumn("Hạn dự kiến (YYYY-MM-DD)"),
+        })
+        sig = fingerprint(raw, {"model_stamps": stamps})
+        if st.button("Phân tích rủi ro", type="primary", key="sw_analyze"):
+            st.session_state.pop("sw_result", None)
+            st.session_state.pop("sw_signature", None)
+            try:
+                st.session_state["sw_result"] = analyze_software(raw, model)
+                st.session_state["sw_signature"] = sig
+                st.success("Đã phân tích. Mở tab Kết quả để xem ma trận và thử phương án.")
+            except (ValueError, TypeError) as exc:
+                st.error(str(exc))
+            except Exception as exc:
+                st.error(f"Không thể phân tích: {type(exc).__name__}. Kiểm tra mô hình NV9.")
+    with tabs[1]:
+        saved = st.session_state.get("sw_result")
+        if saved is None:
+            st.info("Hãy nhập công việc và nhấn Phân tích rủi ro.")
+        elif sig != st.session_state.get("sw_signature"):
+            st.warning("Thông tin đã đổi. Hãy phân tích lại.")
+        else:
+            show_software_results(st, saved, model)
+    with tabs[2]:
+        show_software_exploration(st)
+    with tabs[3]:
+        show_software_limits(st)
+
+
+def main():
+    import streamlit as st
+    st.set_page_config(page_title="Quản lý rủi ro deadline", page_icon="📅", layout="wide")
+    st.title("Quản lý rủi ro deadline")
+    # Shared entry point; model-specific input and units stay separate.
+    domain = st.radio("Lĩnh vực", ["Sinh viên", "Dự án phần mềm (Doanh nghiệp)"],
+                      horizontal=True, key="risk_domain")
+    if domain == "Sinh viên":
+        student_page(st)
+    else:
+        software_page(st)
+
+
+def validate_software_cases(model):
+    normal = example_software(model)
+    missing = normal.copy()
+    missing.loc[0, "Story point"] = np.nan
+    same = normal.copy()
+    same["Mức ưu tiên"] = same["Mức ưu tiên"].iloc[0]
+    cases = [("Bình thường", normal, True), ("Thiếu story point", missing, False),
+             ("Cùng mức ưu tiên", same, True), ("Một công việc", normal.iloc[[0]].copy(), True)]
+    rows = []
+    for name, raw, valid in cases:
+        passed, detail = False, ""
+        try:
+            if valid:
+                res = analyze_software(raw, model)
+                assert len(res) == len(raw)
+                assert np.allclose(res.p_normal + res.p_risk, 1.)
+                assert res.p_risk.between(0, 1).all()
+                assert res.risk_level.isin(LEVELS).all()
+                assert np.allclose(res.risk_score, res.p_risk * res.story_point)
+                assert risk_matrix(res).to_numpy().sum() == len(res)
+                detail, passed = f"{len(res)} dự báo hợp lệ", True
+            else:
+                try:
+                    validate_software_input(raw, model)
+                except ValueError as exc:
+                    detail, passed = str(exc), True
+                else:
+                    detail = "Dữ liệu sai không bị chặn"
+        except Exception as exc:
+            detail = f"{type(exc).__name__}: {exc}"
+        rows.append({"case": name, "expected": "Phân tích" if valid else "Báo lỗi",
+                     "result": "PASS" if passed else "FAIL", "detail": detail})
+    for action, amount in [("workload_open", 30), ("story_point", 30),
+                           ("priority", software_categories(model)[1][0])]:
+        try:
+            before = analyze_software(normal, model)
+            after, comp = software_scenario(before, model, action, amount)
+            assert len(before) == len(after)
+            assert np.isfinite(list(comp.values())).all()
+            assert after.p_risk.between(0, 1).all()
+            passed, detail = True, "So sánh trước/sau hợp lệ"
+        except Exception as exc:
+            passed, detail = False, str(exc)
+        rows.append({"case": "What-if: " + action, "expected": "So sánh",
+                     "result": "PASS" if passed else "FAIL", "detail": detail})
+    return pd.DataFrame(rows)
+
+
+def self_test_all():
+    self_test()
+    model, _ = load_software()
+    results = validate_software_cases(model)
+    REPORT.mkdir(parents=True, exist_ok=True)
+    results.to_csv(REPORT / "software_app_validation.csv", index=False, encoding="utf-8-sig")
+    for i, r in enumerate(results.itertuples(index=False), 1):
+        print(f"TAWOS test {i}: {r.result}")
+    if not results.result.eq("PASS").all():
+        raise SystemExit("Co ca FAIL. Xem report/software_app_validation.csv.")
+    print("7/7 PASS - Da hoan thanh kiem thu logic NV10!")
+
+
 if __name__ == "__main__":
     if "--self-test" in sys.argv:
-        self_test()
+        self_test_all()
     else:
         main()
